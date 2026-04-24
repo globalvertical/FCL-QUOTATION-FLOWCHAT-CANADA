@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GlobalVertical FCL Quotation Editor</title>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<style>
+  :root {
+    --navy: #1f4e79;
+    --sky: #eaf2ff;
+    --soft: #f3f6fb;
+    --border: #c7d2e1;
+    --text: #111827;
+    --muted: #667085;
+    --line: #d7dee8;
+    --subtotal: #dcecff;
+    --danger: #b42318;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Times New Roman", Georgia, serif;
+    color: var(--text);
+    background: #f6f8fb;
+  }
+  .app {
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 18px 16px 32px;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .brand { display: flex; flex-direction: column; gap: 4px; }
+  .brand h1 { margin: 0; font-size: 24px; letter-spacing: .2px; }
+  .brand p { margin: 0; font-size: 13px; color: var(--muted); }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, select, input, textarea { font-family: inherit; }
+  .btn {
+    border: 1px solid var(--border);
+    background: white;
+    color: var(--text);
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: .15s ease;
+  }
+  .btn:hover { border-color: #9bb0ca; transform: translateY(-1px); }
+  .btn.primary { background: var(--navy); color: white; border-color: var(--navy); }
+  .btn.danger { background: #fff5f5; color: var(--danger); border-color: #f3c3bd; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tab {
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    background: white;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .tab.active { background: var(--navy); color: white; border-color: var(--navy); }
+  .sheet-panel {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 8px 30px rgba(15,23,42,.06);
+    padding: 14px;
+    overflow-x: auto;
+  }
+  .sheet-meta {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content: space-between;
+    gap:10px;
+    margin-bottom:12px;
+    align-items:flex-start;
+  }
+  .sheet-title { display:flex; flex-direction:column; gap:3px; }
+  .sheet-title .name { font-size: 21px; font-weight: 700; color: var(--navy); }
+  .sheet-title .sub { font-size: 13px; color: var(--muted); }
+  .sheet-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .sheet-actions .mini { padding: 8px 11px; font-size: 12px; border-radius: 9px; }
+  .backup-box { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .backup-box select {
+    min-width: 220px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: white;
+  }
+  table.quote { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }
+  table.quote col { width: 12.5%; }
+  table.quote td, table.quote th {
+    border: 1px solid var(--line);
+    padding: 6px 8px;
+    vertical-align: middle;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .title-row td {
+    background: var(--navy);
+    color: white;
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+    padding: 10px 8px;
+  }
+  .subtitle-row td {
+    background: var(--sky);
+    color: #1f2937;
+    font-size: 13px;
+    font-style: italic;
+    text-align: center;
+    padding: 8px 8px;
+  }
+  .blank-row td {
+    height: 10px;
+    background: white;
+    border-left-color: transparent;
+    border-right-color: transparent;
+    border-top-color: transparent;
+    border-bottom-color: transparent;
+  }
+  .meta-label {
+    background: var(--soft);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .meta-value { background: white; min-height: 22px; }
+  .meta-value input, .meta-value textarea, .cell-input {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    outline: none;
+    font: inherit;
+    color: inherit;
+    resize: none;
+    padding: 0;
+  }
+  .section-row td {
+    background: var(--navy);
+    color: white;
+    font-weight: 700;
+    font-size: 13px;
+    text-align: left;
+    padding: 8px 10px;
+  }
+  .header-row th {
+    background: #f3f7fc;
+    font-weight: 700;
+    text-align: center;
+    color: #223042;
+    padding: 8px 6px;
+  }
+  .item-row td { background: white; vertical-align: top; }
+  .item-row td.amount, .item-row td.no { text-align: center; vertical-align: middle; }
+  .item-row td.amount input { text-align: right; }
+  .item-row td.no { background: #fbfdff; font-weight: 700; }
+  .item-row td.section { background: #fcfeff; }
+  .item-row td.notes { position: relative; }
+  .del-btn {
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    border: 1px solid #efc9c5;
+    background: #fff5f5;
+    color: var(--danger);
+    border-radius: 8px;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+    line-height: 22px;
+    font-size: 15px;
+    padding: 0;
+  }
+  .subtotal-row td { background: var(--subtotal); font-weight: 700; }
+  .subtotal-row td.amount { text-align: right; }
+  .total-row td { background: #cfe3f7; font-weight: 700; font-size: 13px; }
+  .total-row td.amount { text-align: right; font-size: 14px; }
+  .helper { margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .footer-note { margin-top: 12px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <h1>GlobalVertical FCL Quotation Editor</h1>
+      <p>四个界面可编辑、可新增、可删除、可备份，并可导出为 Excel。</p>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="exportBtn">导出 Excel</button>
+      <button class="btn" id="saveBackupBtn">备份当前数据</button>
+      <button class="btn" id="restoreBtn">恢复备份</button>
+      <button class="btn danger" id="clearBtn">清空本地修改</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="sheet-panel">
+    <div class="sheet-meta">
+      <div class="sheet-title">
+        <div class="name" id="sheetName"></div>
+        <div class="sub" id="sheetSubtitle"></div>
+      </div>
+      <div class="sheet-actions">
+        <div class="backup-box">
+          <select id="sectionSelect"></select>
+          <button class="btn mini" id="addRowBtn">新增收费内容</button>
+        </div>
+      </div>
+    </div>
+    <div id="sheetContainer"></div>
+    <div class="helper" id="helperText"></div>
+    <div class="footer-note">提示：所有编辑会自动保存在浏览器本地；导出 Excel 时会按当前数据生成新文件。</div>
+  </div>
+</div>
+
+<script>
+const templates = {"DDU_EXW": {"displayName": "EXW & DDU", "title": "GlobalVertical | FCL Freight Quotation  — EXW & DDU", "subtitle": "FCL shipment to Canada | EXW origin control + DDU destination delivery", "metaRows": [[["Quote No.", ""], ["Date", ""], ["Valid Until", ""]], [["Quoted By", ""], ["Quoted To", ""], ["Product", ""]], [["Terms", "EXW & DDU"], ["Mode", ""], ["Origin", ""], ["Destination", ""]], [["Container", ""], ["POL", ""], ["POD", ""], ["Ref.", ""]], [["Tax", ""], ["Duty Rate", ""], ["GST Rate", ""], ["Note", "Taxes not included."]], [["Scope", ""], ["Delivery", ""], ["Basis", ""], ["Remarks", "Adjust to final booking."]]], "detailsHeader": ["No.", "Section", "Charge Item", "Service Explanation", "Basis", "Currency", "Amount", "Notes"], "sections": [{"header": "1) China origin charges", "subtotalLabel": "China origin subtotal", "items": [{"section": "Origin", "chargeItem": "Trucking fee", "service": "Pickup from factory/warehouse and deliver to the export port or terminal.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Origin inland move"}, {"section": "Origin", "chargeItem": "Export customs declaration", "service": "Prepare export documents and lodge the Chinese customs declaration.", "basis": "1 filing", "currency": "USD", "amount": "", "notes": "Declaration service"}, {"section": "Origin", "chargeItem": "Origin local charges", "service": "Terminal handling, docs, VGM, seal, and other origin port miscellaneous fees.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "THC + docs + seal"}]}, {"header": "2) Ocean freight", "subtotalLabel": "Ocean freight subtotal", "items": [{"section": "Ocean", "chargeItem": "Ocean freight", "service": "Main sea carriage from China port to Canadian port.", "basis": "1 x 40HQ", "currency": "USD", "amount": "", "notes": "FCL main haul"}]}, {"header": "3) Canada destination charges", "subtotalLabel": "Canada destination subtotal", "items": [{"section": "Destination", "chargeItem": "Destination customs clearance", "service": "Canadian customs brokerage and entry filing at destination.", "basis": "1 entry", "currency": "USD", "amount": "", "notes": "Brokerage fee"}, {"section": "Destination", "chargeItem": "Rail transfer fee", "service": "Intermodal rail movement from port to the inland Canadian hub.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Rail linehaul"}, {"section": "Destination", "chargeItem": "Final delivery fee", "service": "Last-mile truck delivery from the inland hub to consignee address.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Door delivery"}, {"section": "Destination", "chargeItem": "Destination local charges", "service": "Terminal handling, release, storage/admin, and local port surcharges.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Local THC + docs"}, {"section": "Destination", "chargeItem": "Empty container return", "service": "Return the empty container to the nominated depot or terminal.", "basis": "1 return", "currency": "USD", "amount": "", "notes": "Container return"}]}], "grandTotalLabel": "Grand Total", "hasCargoValue": false, "sectionChoices": ["Origin", "Ocean", "Destination"], "detailTitle": "Detailed Charges "}, "DDU_FOB": {"displayName": "FOB & DDU", "title": "GlobalVertical | FCL Freight Quotation  — FOB & DDU", "subtitle": "FCL shipment to Canada | FOB main carriage + DDU destination delivery", "metaRows": [[["Quote No.", ""], ["Date", ""], ["Valid Until", ""], ["Currency", ""]], [["Quoted By", ""], ["Quoted To", ""], ["Product", ""], ["Cargo Value", ""]], [["Terms", "FOB & DDU"], ["Mode", ""], ["Origin", ""], ["Destination", ""]], [["Container", ""], ["POL", ""], ["POD", ""], ["Ref.", ""]], [["Tax", ""], ["Duty Rate", ""], ["GST Rate", ""], ["Note", "Taxes not included."]], [["Scope", ""], ["Delivery", ""], ["Basis", ""], ["Remarks", "Adjust to final booking."]]], "detailsHeader": ["No.", "Section", "Charge Item / 费用项目", "Service Explanation / 服务说明", "Basis / 计费基础", "Currency", "Amount", "Notes"], "sections": [{"header": "2) Ocean freight / 海运费", "subtotalLabel": "Ocean freight subtotal / 海运费小计", "items": [{"section": "Ocean", "chargeItem": "Ocean freight", "service": "Main sea carriage from China port to Canadian port.", "basis": "1 x 40HQ", "currency": "USD", "amount": "", "notes": "FCL main haul"}]}, {"header": "3) Canada destination charges / 目的港费用", "subtotalLabel": "Canada destination subtotal / 目的港费用小计", "items": [{"section": "Destination", "chargeItem": "Destination customs clearance", "service": "Canadian customs brokerage and entry filing at destination.", "basis": "1 entry", "currency": "USD", "amount": "", "notes": "Brokerage fee"}, {"section": "Destination", "chargeItem": "Rail transfer fee", "service": "Intermodal rail movement from port to the inland Canadian hub.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Rail linehaul"}, {"section": "Destination", "chargeItem": "Final delivery fee", "service": "Last-mile truck delivery from the inland hub to consignee address.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Door delivery"}, {"section": "Destination", "chargeItem": "Destination local charges", "service": "Terminal handling, release, storage/admin, and local port surcharges.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Local THC + docs"}, {"section": "Destination", "chargeItem": "Empty container return", "service": "Return the empty container to the nominated depot or terminal.", "basis": "1 return", "currency": "USD", "amount": "", "notes": "Container return"}]}], "grandTotalLabel": "Grand Total / 合计", "hasCargoValue": true, "sectionChoices": ["Ocean", "Destination"], "detailTitle": "Detailed Charges / 报价明细"}, "DDP_EXW": {"displayName": "EXW & DDP", "title": "GlobalVertical | FCL Freight Quotation Template — EXW & DDP", "subtitle": "FCL shipment to Canada | EXW origin control + DDP landed cost", "metaRows": [[["Quote No.", ""], ["Date", ""], ["Valid Until", ""], ["Currency", ""]], [["Quoted By", ""], ["Quoted To", ""], ["Product", ""], ["Cargo Value", ""]], [["Terms", "EXW & DDP"], ["Mode", ""], ["Origin", ""], ["Destination", ""]], [["Container", ""], ["POL", ""], ["POD", ""], ["Ref.", ""]], [["Tax", ""], ["Duty Rate", ""], ["GST Rate", ""], ["Note", ""]], [["Scope", ""], ["Delivery", ""], ["Basis", ""], ["Remarks", ""]]], "detailsHeader": ["No.", "Section", "Charge Item / 费用项目", "Service Explanation / 服务说明", "Basis / 计费基础", "Currency", "Amount", "Notes"], "sections": [{"header": "1) China origin charges / 中国境内费用", "subtotalLabel": "China origin subtotal / 中国境内费用小计", "items": [{"section": "Origin", "chargeItem": "Trucking fee", "service": "Pickup from factory/warehouse and deliver to the export port or terminal.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Origin inland move"}, {"section": "Origin", "chargeItem": "Export customs declaration", "service": "Prepare export documents and lodge the Chinese customs declaration.", "basis": "1 filing", "currency": "USD", "amount": "", "notes": "Declaration service"}, {"section": "Origin", "chargeItem": "Origin local charges", "service": "Terminal handling, docs, VGM, seal, and other origin port miscellaneous fees.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "THC + docs + seal"}]}, {"header": "2) Ocean freight / 海运费", "subtotalLabel": "Ocean freight subtotal / 海运费小计", "items": [{"section": "Ocean", "chargeItem": "Ocean freight", "service": "Main sea carriage from China port to Canadian port.", "basis": "1 x 40HQ", "currency": "USD", "amount": "", "notes": "FCL main haul"}]}, {"header": "3) Canada destination charges / 目的港费用", "subtotalLabel": "Canada destination subtotal / 目的港费用小计", "items": [{"section": "Destination", "chargeItem": "Destination customs clearance", "service": "Canadian customs brokerage and entry filing at destination.", "basis": "1 entry", "currency": "USD", "amount": "310", "notes": "Brokerage fee"}, {"section": "Destination", "chargeItem": "Rail transfer fee", "service": "Intermodal rail movement from port to the inland Canadian hub.", "basis": "1 shipment", "currency": "USD", "amount": "1680", "notes": "Rail linehaul"}, {"section": "Destination", "chargeItem": "Final delivery fee", "service": "Last-mile truck delivery from the inland hub to consignee address.", "basis": "1 shipment", "currency": "USD", "amount": "1050", "notes": "Door delivery"}, {"section": "Destination", "chargeItem": "Destination local charges", "service": "Terminal handling, release, storage/admin, and local port surcharges.", "basis": "1 shipment", "currency": "USD", "amount": "490", "notes": "Local THC + docs"}, {"section": "Destination", "chargeItem": "Empty container return", "service": "Return the empty container to the nominated depot or terminal.", "basis": "1 return", "currency": "USD", "amount": "260", "notes": "Container return"}]}, {"header": "4) Taxes / 税金", "subtotalLabel": "Tax subtotal / 税金小计", "items": [{"section": "Tax", "chargeItem": "Import duty", "service": "Estimated customs duty based on declared cargo value and duty rate.", "basis": "Cargo value × duty rate", "currency": "USD", "amount": "0", "notes": "Editable formula"}, {"section": "Tax", "chargeItem": "GST", "service": "Canadian GST estimated on the taxable customs basis.", "basis": "(Cargo value + duty) × GST rate", "currency": "USD", "amount": "0", "notes": "Editable formula"}]}], "grandTotalLabel": "Grand Total / 合计", "hasCargoValue": true, "sectionChoices": ["Origin", "Ocean", "Destination", "Tax"], "detailTitle": "Detailed Charges / 报价明细"}, "DDP_FOB": {"displayName": "FOB & DDP", "title": "GlobalVertical | FCL Freight Quotation Template — FOB & DDP", "subtitle": "FCL shipment to Canada | FOB main carriage + DDP landed cost", "metaRows": [[["Quote No.", ""], ["Date", ""], ["Valid Until", ""], ["Currency", ""]], [["Quoted By", ""], ["Quoted To", ""], ["Product", ""], ["Cargo Value", ""]], [["Terms", "FOB & DDP"], ["Mode", ""], ["Origin", ""], ["Destination", ""]], [["Container", ""], ["POL", ""], ["POD", ""], ["Ref.", ""]], [["Tax", ""], ["Duty Rate", ""], ["GST Rate", ""], ["Note", ""]], [["Scope", ""], ["Delivery", ""], ["Basis", ""], ["Remarks", ""]]], "detailsHeader": ["No.", "Section", "Charge Item / 费用项目", "Service Explanation / 服务说明", "Basis / 计费基础", "Currency", "Amount", "Notes"], "sections": [{"header": "2) Ocean freight / 海运费", "subtotalLabel": "Ocean freight subtotal / 海运费小计", "items": [{"section": "Ocean", "chargeItem": "Ocean freight", "service": "Main sea carriage from China port to Canadian port.", "basis": "1 x 40HQ", "currency": "USD", "amount": "3450", "notes": "FCL main haul"}]}, {"header": "3) Canada destination charges / 目的港费用", "subtotalLabel": "Canada destination subtotal / 目的港费用小计", "items": [{"section": "Destination", "chargeItem": "Destination customs clearance", "service": "Canadian customs brokerage and entry filing at destination.", "basis": "1 entry", "currency": "USD", "amount": "310", "notes": "Brokerage fee"}, {"section": "Destination", "chargeItem": "Rail transfer fee", "service": "Intermodal rail movement from port to the inland Canadian hub.", "basis": "1 shipment", "currency": "USD", "amount": "1680", "notes": "Rail linehaul"}, {"section": "Destination", "chargeItem": "Final delivery fee", "service": "Last-mile truck delivery from the inland hub to consignee address.", "basis": "1 shipment", "currency": "USD", "amount": "1050", "notes": "Door delivery"}, {"section": "Destination", "chargeItem": "Destination local charges", "service": "Terminal handling, release, storage/admin, and local port surcharges.", "basis": "1 shipment", "currency": "USD", "amount": "490", "notes": "Local THC + docs"}, {"section": "Destination", "chargeItem": "Empty container return", "service": "Return the empty container to the nominated depot or terminal.", "basis": "1 return", "currency": "USD", "amount": "260", "notes": "Container return"}]}, {"header": "4) Taxes / 税金", "subtotalLabel": "Tax subtotal / 税金小计", "items": [{"section": "Tax", "chargeItem": "Import duty", "service": "Estimated customs duty based on declared cargo value and duty rate.", "basis": "Cargo value × duty rate", "currency": "USD", "amount": "0", "notes": "Editable formula"}, {"section": "Tax", "chargeItem": "GST", "service": "Canadian GST estimated on the taxable customs basis.", "basis": "(Cargo value + duty) × GST rate", "currency": "USD", "amount": "0", "notes": "Editable formula"}]}], "grandTotalLabel": "Grand Total / 合计", "hasCargoValue": true, "sectionChoices": ["Ocean", "Destination", "Tax"], "detailTitle": "Detailed Charges / 报价明细"}};
+const initialState = {"DDU_EXW": {"meta": {"r4_c1": "Quote No.", "r4_c3": "Date", "r4_c5": "Valid Until", "r5_c1": "Quoted By", "r5_c3": "Quoted To", "r5_c5": "Product", "r6_c1": "Terms", "r6_c3": "Mode", "r6_c5": "Origin", "r6_c7": "Destination", "r7_c1": "Container", "r7_c3": "POL", "r7_c5": "POD", "r7_c7": "Ref.", "r8_c1": "Tax", "r8_c3": "Duty Rate", "r8_c5": "GST Rate", "r8_c7": "Note", "r9_c1": "Scope", "r9_c3": "Delivery", "r9_c5": "Basis", "r9_c7": "Remarks"}, "metaValues": {"r4_c2": "", "r4_c4": "", "r4_c6": "", "r5_c2": "", "r5_c4": "", "r5_c6": "", "r6_c2": "EXW & DDU", "r6_c4": "", "r6_c6": "", "r6_c8": "", "r7_c2": "", "r7_c4": "", "r7_c6": "", "r7_c8": "", "r8_c2": "", "r8_c4": "", "r8_c6": "", "r8_c8": "Taxes not included.", "r9_c2": "", "r9_c4": "", "r9_c6": "", "r9_c8": "Adjust to final booking."}, "sections": [{"header": "1) China origin charges", "subtotalLabel": "China origin subtotal", "items": [{"section": "Origin", "chargeItem": "Trucking fee", "service": "Pickup from factory/warehouse and deliver to the export port or terminal.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Origin inland move"}, {"section": "Origin", "chargeItem": "Export customs declaration", "service": "Prepare export documents and lodge the Chinese customs declaration.", "basis": "1 filing", "currency": "USD", "amount": "", "notes": "Declaration service"}, {"section": "Origin", "chargeItem": "Origin local charges", "service": "Terminal handling, docs, VGM, seal, and other origin port miscellaneous fees.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "THC + docs + seal"}]}, {"header": "2) Ocean freight", "subtotalLabel": "Ocean freight subtotal", "items": [{"section": "Ocean", "chargeItem": "Ocean freight", "service": "Main sea carriage from China port to Canadian port.", "basis": "1 x 40HQ", "currency": "USD", "amount": "", "notes": "FCL main haul"}]}, {"header": "3) Canada destination charges", "subtotalLabel": "Canada destination subtotal", "items": [{"section": "Destination", "chargeItem": "Destination customs clearance", "service": "Canadian customs brokerage and entry filing at destination.", "basis": "1 entry", "currency": "USD", "amount": "", "notes": "Brokerage fee"}, {"section": "Destination", "chargeItem": "Rail transfer fee", "service": "Intermodal rail movement from port to the inland Canadian hub.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Rail linehaul"}, {"section": "Destination", "chargeItem": "Final delivery fee", "service": "Last-mile truck delivery from the inland hub to consignee address.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Door delivery"}, {"section": "Destination", "chargeItem": "Destination local charges", "service": "Terminal handling, release, storage/admin, and local port surcharges.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Local THC + docs"}, {"section": "Destination", "chargeItem": "Empty container return", "service": "Return the empty container to the nominated depot or terminal.", "basis": "1 return", "currency": "USD", "amount": "", "notes": "Container return"}]}]}, "DDU_FOB": {"meta": {"r4_c1": "Quote No.", "r4_c3": "Date", "r4_c5": "Valid Until", "r4_c7": "Currency", "r5_c1": "Quoted By", "r5_c3": "Quoted To", "r5_c5": "Product", "r5_c7": "Cargo Value", "r6_c1": "Terms", "r6_c3": "Mode", "r6_c5": "Origin", "r6_c7": "Destination", "r7_c1": "Container", "r7_c3": "POL", "r7_c5": "POD", "r7_c7": "Ref.", "r8_c1": "Tax", "r8_c3": "Duty Rate", "r8_c5": "GST Rate", "r8_c7": "Note", "r9_c1": "Scope", "r9_c3": "Delivery", "r9_c5": "Basis", "r9_c7": "Remarks"}, "metaValues": {"r4_c2": "", "r4_c4": "", "r4_c6": "", "r4_c8": "", "r5_c2": "", "r5_c4": "", "r5_c6": "", "r5_c8": "", "r6_c2": "FOB & DDU", "r6_c4": "", "r6_c6": "", "r6_c8": "", "r7_c2": "", "r7_c4": "", "r7_c6": "", "r7_c8": "", "r8_c2": "", "r8_c4": "", "r8_c6": "", "r8_c8": "Taxes not included.", "r9_c2": "", "r9_c4": "", "r9_c6": "", "r9_c8": "Adjust to final booking."}, "sections": [{"header": "2) Ocean freight / 海运费", "subtotalLabel": "Ocean freight subtotal / 海运费小计", "items": [{"section": "Ocean", "chargeItem": "Ocean freight", "service": "Main sea carriage from China port to Canadian port.", "basis": "1 x 40HQ", "currency": "USD", "amount": "", "notes": "FCL main haul"}]}, {"header": "3) Canada destination charges / 目的港费用", "subtotalLabel": "Canada destination subtotal / 目的港费用小计", "items": [{"section": "Destination", "chargeItem": "Destination customs clearance", "service": "Canadian customs brokerage and entry filing at destination.", "basis": "1 entry", "currency": "USD", "amount": "", "notes": "Brokerage fee"}, {"section": "Destination", "chargeItem": "Rail transfer fee", "service": "Intermodal rail movement from port to the inland Canadian hub.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Rail linehaul"}, {"section": "Destination", "chargeItem": "Final delivery fee", "service": "Last-mile truck delivery from the inland hub to consignee address.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Door delivery"}, {"section": "Destination", "chargeItem": "Destination local charges", "service": "Terminal handling, release, storage/admin, and local port surcharges.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Local THC + docs"}, {"section": "Destination", "chargeItem": "Empty container return", "service": "Return the empty container to the nominated depot or terminal.", "basis": "1 return", "currency": "USD", "amount": "", "notes": "Container return"}]}]}, "DDP_EXW": {"meta": {"r4_c1": "Quote No.", "r4_c3": "Date", "r4_c5": "Valid Until", "r4_c7": "Currency", "r5_c1": "Quoted By", "r5_c3": "Quoted To", "r5_c5": "Product", "r5_c7": "Cargo Value", "r6_c1": "Terms", "r6_c3": "Mode", "r6_c5": "Origin", "r6_c7": "Destination", "r7_c1": "Container", "r7_c3": "POL", "r7_c5": "POD", "r7_c7": "Ref.", "r8_c1": "Tax", "r8_c3": "Duty Rate", "r8_c5": "GST Rate", "r8_c7": "Note", "r9_c1": "Scope", "r9_c3": "Delivery", "r9_c5": "Basis", "r9_c7": "Remarks"}, "metaValues": {"r4_c2": "", "r4_c4": "", "r4_c6": "", "r4_c8": "", "r5_c2": "", "r5_c4": "", "r5_c6": "", "r5_c8": "", "r6_c2": "EXW & DDP", "r6_c4": "", "r6_c6": "", "r6_c8": "", "r7_c2": "", "r7_c4": "", "r7_c6": "", "r7_c8": "", "r8_c2": "", "r8_c4": "", "r8_c6": "", "r8_c8": "", "r9_c2": "", "r9_c4": "", "r9_c6": "", "r9_c8": ""}, "sections": [{"header": "1) China origin charges / 中国境内费用", "subtotalLabel": "China origin subtotal / 中国境内费用小计", "items": [{"section": "Origin", "chargeItem": "Trucking fee", "service": "Pickup from factory/warehouse and deliver to the export port or terminal.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "Origin inland move"}, {"section": "Origin", "chargeItem": "Export customs declaration", "service": "Prepare export documents and lodge the Chinese customs declaration.", "basis": "1 filing", "currency": "USD", "amount": "", "notes": "Declaration service"}, {"section": "Origin", "chargeItem": "Origin local charges", "service": "Terminal handling, docs, VGM, seal, and other origin port miscellaneous fees.", "basis": "1 shipment", "currency": "USD", "amount": "", "notes": "THC + docs + seal"}]}, {"header": "2) Ocean freight / 海运费", "subtotalLabel": "Ocean freight subtotal / 海运费小计", "items": [{"section": "Ocean", "chargeItem": "Ocean freight", "service": "Main sea carriage from China port to Canadian port.", "basis": "1 x 40HQ", "currency": "USD", "amount": "", "notes": "FCL main haul"}]}, {"header": "3) Canada destination charges / 目的港费用", "subtotalLabel": "Canada destination subtotal / 目的港费用小计", "items": [{"section": "Destination", "chargeItem": "Destination customs clearance", "service": "Canadian customs brokerage and entry filing at destination.", "basis": "1 entry", "currency": "USD", "amount": "310", "notes": "Brokerage fee"}, {"section": "Destination", "chargeItem": "Rail transfer fee", "service": "Intermodal rail movement from port to the inland Canadian hub.", "basis": "1 shipment", "currency": "USD", "amount": "1680", "notes": "Rail linehaul"}, {"section": "Destination", "chargeItem": "Final delivery fee", "service": "Last-mile truck delivery from the inland hub to consignee address.", "basis": "1 shipment", "currency": "USD", "amount": "1050", "notes": "Door delivery"}, {"section": "Destination", "chargeItem": "Destination local charges", "service": "Terminal handling, release, storage/admin, and local port surcharges.", "basis": "1 shipment", "currency": "USD", "amount": "490", "notes": "Local THC + docs"}, {"section": "Destination", "chargeItem": "Empty container return", "service": "Return the empty container to the nominated depot or terminal.", "basis": "1 return", "currency": "USD", "amount": "260", "notes": "Container return"}]}, {"header": "4) Taxes / 税金", "subtotalLabel": "Tax subtotal / 税金小计", "items": [{"section": "Tax", "chargeItem": "Import duty", "service": "Estimated customs duty based on declared cargo value and duty rate.", "basis": "Cargo value × duty rate", "currency": "USD", "amount": "0", "notes": "Editable formula"}, {"section": "Tax", "chargeItem": "GST", "service": "Canadian GST estimated on the taxable customs basis.", "basis": "(Cargo value + duty) × GST rate", "currency": "USD", "amount": "0", "notes": "Editable formula"}]}]}, "DDP_FOB": {"meta": {"r4_c1": "Quote No.", "r4_c3": "Date", "r4_c5": "Valid Until", "r4_c7": "Currency", "r5_c1": "Quoted By", "r5_c3": "Quoted To", "r5_c5": "Product", "r5_c7": "Cargo Value", "r6_c1": "Terms", "r6_c3": "Mode", "r6_c5": "Origin", "r6_c7": "Destination", "r7_c1": "Container", "r7_c3": "POL", "r7_c5": "POD", "r7_c7": "Ref.", "r8_c1": "Tax", "r8_c3": "Duty Rate", "r8_c5": "GST Rate", "r8_c7": "Note", "r9_c1": "Scope", "r9_c3": "Delivery", "r9_c5": "Basis", "r9_c7": "Remarks"}, "metaValues": {"r4_c2": "", "r4_c4": "", "r4_c6": "", "r4_c8": "", "r5_c2": "", "r5_c4": "", "r5_c6": "", "r5_c8": "", "r6_c2": "FOB & DDP", "r6_c4": "", "r6_c6": "", "r6_c8": "", "r7_c2": "", "r7_c4": "", "r7_c6": "", "r7_c8": "", "r8_c2": "", "r8_c4": "", "r8_c6": "", "r8_c8": "", "r9_c2": "", "r9_c4": "", "r9_c6": "", "r9_c8": ""}, "sections": [{"header": "2) Ocean freight / 海运费", "subtotalLabel": "Ocean freight subtotal / 海运费小计", "items": [{"section": "Ocean", "chargeItem": "Ocean freight", "service": "Main sea carriage from China port to Canadian port.", "basis": "1 x 40HQ", "currency": "USD", "amount": "3450", "notes": "FCL main haul"}]}, {"header": "3) Canada destination charges / 目的港费用", "subtotalLabel": "Canada destination subtotal / 目的港费用小计", "items": [{"section": "Destination", "chargeItem": "Destination customs clearance", "service": "Canadian customs brokerage and entry filing at destination.", "basis": "1 entry", "currency": "USD", "amount": "310", "notes": "Brokerage fee"}, {"section": "Destination", "chargeItem": "Rail transfer fee", "service": "Intermodal rail movement from port to the inland Canadian hub.", "basis": "1 shipment", "currency": "USD", "amount": "1680", "notes": "Rail linehaul"}, {"section": "Destination", "chargeItem": "Final delivery fee", "service": "Last-mile truck delivery from the inland hub to consignee address.", "basis": "1 shipment", "currency": "USD", "amount": "1050", "notes": "Door delivery"}, {"section": "Destination", "chargeItem": "Destination local charges", "service": "Terminal handling, release, storage/admin, and local port surcharges.", "basis": "1 shipment", "currency": "USD", "amount": "490", "notes": "Local THC + docs"}, {"section": "Destination", "chargeItem": "Empty container return", "service": "Return the empty container to the nominated depot or terminal.", "basis": "1 return", "currency": "USD", "amount": "260", "notes": "Container return"}]}, {"header": "4) Taxes / 税金", "subtotalLabel": "Tax subtotal / 税金小计", "items": [{"section": "Tax", "chargeItem": "Import duty", "service": "Estimated customs duty based on declared cargo value and duty rate.", "basis": "Cargo value × duty rate", "currency": "USD", "amount": "0", "notes": "Editable formula"}, {"section": "Tax", "chargeItem": "GST", "service": "Canadian GST estimated on the taxable customs basis.", "basis": "(Cargo value + duty) × GST rate", "currency": "USD", "amount": "0", "notes": "Editable formula"}]}]}};
+
+const storageKey = 'gv_fcl_quotation_editor_state_v1';
+const backupKey = 'gv_fcl_quotation_editor_backups_v1';
+let state = loadState();
+let activeSheet = Object.keys(templates)[0];
+
+function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+function loadState() {
+  const raw = localStorage.getItem(storageKey);
+  if (!raw) return deepClone(initialState);
+  try {
+    const parsed = JSON.parse(raw);
+    return mergeState(deepClone(initialState), parsed);
+  } catch (e) {
+    return deepClone(initialState);
+  }
+}
+
+function mergeState(base, patch) {
+  for (const sheetKey of Object.keys(base)) {
+    if (patch && patch[sheetKey]) {
+      if (patch[sheetKey].metaValues) base[sheetKey].metaValues = {...base[sheetKey].metaValues, ...patch[sheetKey].metaValues};
+      if (patch[sheetKey].sections) base[sheetKey].sections = patch[sheetKey].sections;
+    }
+  }
+  return base;
+}
+
+function persist() {
+  localStorage.setItem(storageKey, JSON.stringify(state));
+  updateBackupUI();
+}
+
+function getNum(v) {
+  const n = parseFloat(String(v).replace(/,/g,'').trim());
+  return isFinite(n) ? n : 0;
+}
+
+function fmtNum(n) {
+  if (!isFinite(n) || n === null || n === undefined || n === '') return '';
+  const x = Number(n);
+  if (Math.abs(x - Math.round(x)) < 1e-9) return String(Math.round(x));
+  return x.toFixed(2).replace(/\.00$/, '');
+}
+
+function sectionNames(sheetKey) {
+  const out = [];
+  const seen = new Set();
+  state[sheetKey].sections.forEach(sec => {
+    sec.items.forEach(item => {
+      if (!seen.has(item.section)) {
+        seen.add(item.section);
+        out.push(item.section);
+      }
+    });
+  });
+  return out.length ? out : ['Origin'];
+}
+
+function buildFlatRows(sheetKey) {
+  const sheet = state[sheetKey];
+  const rows = [];
+  let no = 1;
+  for (let si = 0; si < sheet.sections.length; si++) {
+    const sec = sheet.sections[si];
+    rows.push({type:'section', header: sec.header});
+    for (let ii = 0; ii < sec.items.length; ii++) {
+      const item = sec.items[ii];
+      rows.push({type:'item', sectionIndex: si, itemIndex: ii, no: no++, item});
+    }
+    rows.push({type:'subtotal', label: sec.subtotalLabel, sectionIndex: si});
+  }
+  rows.push({type:'grandTotal', label: templates[sheetKey].grandTotalLabel});
+  return rows;
+}
+
+function renderTabs() {
+  const tabs = document.getElementById('tabs');
+  tabs.innerHTML = Object.keys(templates).map(key => `
+    <button class="tab ${key===activeSheet?'active':''}" data-sheet="${key}">${key.replace('_',' ')}</button>
+  `).join('');
+  tabs.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+    activeSheet = btn.dataset.sheet;
+    render();
+  }));
+}
+
+function render() {
+  renderTabs();
+  const sheetKey = activeSheet;
+  const t = templates[sheetKey];
+  document.getElementById('sheetName').textContent = t.title;
+  document.getElementById('sheetSubtitle').textContent = t.subtitle;
+  document.getElementById('sectionSelect').innerHTML = sectionNames(sheetKey).map(s => `<option value="${s}">${s}</option>`).join('');
+  document.getElementById('helperText').textContent = t.hasCargoValue ? '本页含税金区块，可直接修改货值、税率与金额。' : '本页为运费报价页，可直接修改各项费用并新增/删除收费内容。';
+
+  const wrap = document.getElementById('sheetContainer');
+  const table = document.createElement('table');
+  table.className = 'quote';
+  const colgroup = document.createElement('colgroup');
+  for (let i=0;i<8;i++) {
+    const col = document.createElement('col');
+    col.style.width = '12.5%';
+    colgroup.appendChild(col);
+  }
+  table.appendChild(colgroup);
+
+  let tr = document.createElement('tr');
+  tr.className = 'title-row';
+  let td = document.createElement('td');
+  td.colSpan = 8;
+  td.textContent = t.title;
+  tr.appendChild(td);
+  table.appendChild(tr);
+
+  tr = document.createElement('tr');
+  tr.className = 'subtitle-row';
+  td = document.createElement('td');
+  td.colSpan = 8;
+  td.textContent = t.subtitle;
+  tr.appendChild(td);
+  table.appendChild(tr);
+
+  tr = document.createElement('tr');
+  tr.className = 'blank-row';
+  td = document.createElement('td');
+  td.colSpan = 8;
+  tr.appendChild(td);
+  table.appendChild(tr);
+
+  t.metaRows.forEach((rowPairs, idx) => {
+    const rowEl = document.createElement('tr');
+    for (let i=0; i<4; i++) {
+      const pair = rowPairs[i];
+      const labelTd = document.createElement('td');
+      labelTd.className = 'meta-label';
+      labelTd.textContent = pair ? pair[0] : '';
+      const valueTd = document.createElement('td');
+      valueTd.className = 'meta-value';
+      if (pair) {
+        const fieldId = `r${idx+4}_c${i*2+2}`;
+        const inp = document.createElement('input');
+        inp.value = state[sheetKey].metaValues[fieldId] ?? pair[1] ?? '';
+        inp.placeholder = pair[0];
+        inp.addEventListener('input', () => {
+          state[sheetKey].metaValues[fieldId] = inp.value;
+          saveAuto();
+        });
+        valueTd.appendChild(inp);
+      }
+      rowEl.appendChild(labelTd);
+      rowEl.appendChild(valueTd);
+    }
+    table.appendChild(rowEl);
+  });
+
+  tr = document.createElement('tr');
+  tr.className = 'blank-row';
+  td = document.createElement('td');
+  td.colSpan = 8;
+  tr.appendChild(td);
+  table.appendChild(tr);
+
+  tr = document.createElement('tr');
+  tr.className = 'section-row';
+  td = document.createElement('td');
+  td.colSpan = 8;
+  td.textContent = t.detailTitle || 'Detailed Charges / 报价明细';
+  tr.appendChild(td);
+  table.appendChild(tr);
+
+  tr = document.createElement('tr');
+  tr.className = 'header-row';
+  t.detailsHeader.forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    tr.appendChild(th);
+  });
+  table.appendChild(tr);
+
+  state[sheetKey].sections.forEach((sec, si) => {
+    const secRow = document.createElement('tr');
+    secRow.className = 'section-row';
+    const td = document.createElement('td');
+    td.colSpan = 8;
+    td.textContent = sec.header;
+    secRow.appendChild(td);
+    table.appendChild(secRow);
+
+    sec.items.forEach((item, ii) => {
+      const row = document.createElement('tr');
+      row.className = 'item-row';
+      const cells = ['no','section','charge','service','basis','currency','amount','notes'];
+      cells.forEach(type => {
+        const cell = document.createElement('td');
+        cell.className = type + (type === 'notes' ? ' notes' : '') + (type === 'amount' ? ' amount' : '') + (type === 'no' ? ' no' : '');
+        if (type === 'no') {
+          cell.textContent = String(calcNo(sheetKey, si, ii));
+        } else if (type === 'section') {
+          const sel = document.createElement('select');
+          sel.className = 'cell-input';
+          sectionNames(sheetKey).forEach(n => {
+            const opt = document.createElement('option');
+            opt.value = n;
+            opt.textContent = n;
+            if (item.section === n) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          sel.value = item.section;
+          sel.addEventListener('change', () => {
+            item.section = sel.value;
+            saveAuto();
+          });
+          cell.appendChild(sel);
+        } else if (type === 'charge') {
+          const inp = document.createElement('input');
+          inp.className = 'cell-input';
+          inp.value = item.chargeItem ?? '';
+          inp.addEventListener('input', () => { item.chargeItem = inp.value; saveAuto(); });
+          cell.appendChild(inp);
+        } else if (type === 'service') {
+          const ta = document.createElement('textarea');
+          ta.className = 'cell-input';
+          ta.rows = 2;
+          ta.value = item.service ?? '';
+          autoGrow(ta);
+          ta.addEventListener('input', () => { autoGrow(ta); item.service = ta.value; saveAuto(); });
+          cell.appendChild(ta);
+        } else if (type === 'basis') {
+          const inp = document.createElement('input');
+          inp.className = 'cell-input';
+          inp.value = item.basis ?? '';
+          inp.addEventListener('input', () => { item.basis = inp.value; saveAuto(); });
+          cell.appendChild(inp);
+        } else if (type === 'currency') {
+          const inp = document.createElement('input');
+          inp.className = 'cell-input';
+          inp.value = item.currency ?? '';
+          inp.addEventListener('input', () => { item.currency = inp.value; saveAuto(); });
+          cell.appendChild(inp);
+        } else if (type === 'amount') {
+          const inp = document.createElement('input');
+          inp.className = 'cell-input';
+          inp.value = item.amount ?? '';
+          inp.inputMode = 'decimal';
+          inp.style.textAlign = 'right';
+          inp.addEventListener('input', () => { item.amount = inp.value; updateComputed(); saveAuto(false); });
+          cell.appendChild(inp);
+        } else if (type === 'notes') {
+          const ta = document.createElement('textarea');
+          ta.className = 'cell-input';
+          ta.rows = 2;
+          ta.value = item.notes ?? '';
+          autoGrow(ta);
+          ta.addEventListener('input', () => { autoGrow(ta); item.notes = ta.value; saveAuto(); });
+          cell.appendChild(ta);
+          const del = document.createElement('button');
+          del.className = 'del-btn';
+          del.title = '删除这一行';
+          del.textContent = '×';
+          del.addEventListener('click', () => {
+            state[sheetKey].sections[si].items.splice(ii, 1);
+            render();
+            persist();
+          });
+          cell.appendChild(del);
+        }
+        row.appendChild(cell);
+      });
+      table.appendChild(row);
+    });
+
+    const sub = document.createElement('tr');
+    sub.className = 'subtotal-row';
+    const sumLabel = document.createElement('td');
+    sumLabel.colSpan = 6;
+    sumLabel.textContent = sec.subtotalLabel;
+    sub.appendChild(sumLabel);
+    const amt = document.createElement('td');
+    amt.className = 'amount';
+    amt.textContent = fmtNum(sectionSubtotal(sheetKey, si));
+    sub.appendChild(amt);
+    const note = document.createElement('td');
+    note.textContent = sec.header.includes('Tax') ? 'DDP only' : (sec.header.includes('Ocean') ? 'Port-to-port main carriage' : (sec.header.includes('destination') ? 'Canada local charges' : 'Included only under EXW'));
+    sub.appendChild(note);
+    table.appendChild(sub);
+  });
+
+  const gt = document.createElement('tr');
+  gt.className = 'total-row';
+  const gtLabel = document.createElement('td');
+  gtLabel.colSpan = 6;
+  gtLabel.textContent = t.grandTotalLabel;
+  gt.appendChild(gtLabel);
+  const gtAmt = document.createElement('td');
+  gtAmt.className = 'amount';
+  gtAmt.textContent = fmtNum(grandTotal(sheetKey));
+  gt.appendChild(gtAmt);
+  const gtNote = document.createElement('td');
+  gtNote.textContent = 'Final quoted amount';
+  gt.appendChild(gtNote);
+  table.appendChild(gt);
+
+  wrap.innerHTML = '';
+  wrap.appendChild(table);
+  updateComputed();
+}
+
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.max(34, el.scrollHeight) + 'px';
+}
+
+function calcNo(sheetKey, sectionIndex, itemIndex) {
+  let no = 1;
+  for (let si = 0; si < sectionIndex; si++) no += state[sheetKey].sections[si].items.length;
+  return no + itemIndex;
+}
+
+function sectionSubtotal(sheetKey, sectionIndex) {
+  return state[sheetKey].sections[sectionIndex].items.reduce((sum, item) => sum + getNum(item.amount), 0);
+}
+
+function grandTotal(sheetKey) {
+  return state[sheetKey].sections.reduce((sum, sec) => sum + sec.items.reduce((s, item) => s + getNum(item.amount), 0), 0);
+}
+
+function updateComputed() {
+  const sheetKey = activeSheet;
+  const table = document.querySelector('table.quote');
+  if (!table) return;
+  const subtotals = table.querySelectorAll('.subtotal-row td.amount');
+  state[sheetKey].sections.forEach((sec, idx) => {
+    if (subtotals[idx]) subtotals[idx].textContent = fmtNum(sectionSubtotal(sheetKey, idx));
+  });
+  const gt = table.querySelector('.total-row td.amount');
+  if (gt) gt.textContent = fmtNum(grandTotal(sheetKey));
+}
+
+function saveAuto(refresh=true) {
+  persist();
+  if (refresh) updateComputed();
+}
+
+function addRowToSelectedSection() {
+  const sectionLabel = document.getElementById('sectionSelect').value;
+  const sec = state[activeSheet].sections.find(s => s.items.some(i => i.section === sectionLabel)) || state[activeSheet].sections[0];
+  sec.items.push({
+    section: sectionLabel,
+    chargeItem: '',
+    service: '',
+    basis: '',
+    currency: 'USD',
+    amount: '',
+    notes: ''
+  });
+  render();
+  persist();
+}
+
+function saveBackup() {
+  const backups = JSON.parse(localStorage.getItem(backupKey) || '[]');
+  backups.unshift({
+    id: Date.now(),
+    label: new Date().toLocaleString(),
+    data: deepClone(state)
+  });
+  localStorage.setItem(backupKey, JSON.stringify(backups.slice(0, 12)));
+  persist();
+  alert('已备份当前数据。');
+}
+
+function updateBackupUI() {
+  const backups = JSON.parse(localStorage.getItem(backupKey) || '[]');
+  document.getElementById('restoreBtn').textContent = backups.length ? `恢复备份 (${backups.length})` : '恢复备份';
+}
+
+function restoreBackup() {
+  const backups = JSON.parse(localStorage.getItem(backupKey) || '[]');
+  if (!backups.length) {
+    alert('没有可恢复的备份。');
+    return;
+  }
+  const options = backups.map((b, i) => `${i+1}. ${b.label}`).join('\n');
+  const choice = prompt('输入要恢复的备份序号：\n' + options, '1');
+  const idx = parseInt(choice, 10) - 1;
+  if (isNaN(idx) || !backups[idx]) return;
+  state = deepClone(backups[idx].data);
+  persist();
+  render();
+  alert('备份已恢复。');
+}
+
+function clearAll() {
+  if (!confirm('确定清空本地修改并恢复到原始模板吗？')) return;
+  localStorage.removeItem(storageKey);
+  localStorage.removeItem(backupKey);
+  state = deepClone(initialState);
+  render();
+  persist();
+}
+
+function styleAllCells(row) {
+  row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+    cell.border = {
+      top: {style:'thin', color:{argb:'FFD7DEE8'}},
+      left: {style:'thin', color:{argb:'FFD7DEE8'}},
+      bottom: {style:'thin', color:{argb:'FFD7DEE8'}},
+      right: {style:'thin', color:{argb:'FFD7DEE8'}},
+    };
+    if (!cell.alignment) cell.alignment = {};
+    if (!cell.font) cell.font = {name:'Times New Roman', size:11};
+    if (!cell.alignment.vertical) cell.alignment.vertical = 'middle';
+  });
+}
+
+function exportExcel() {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'GlobalVertical FCL Quotation Editor';
+  wb.created = new Date();
+  wb.modified = new Date();
+  for (const sheetKey of Object.keys(templates)) {
+    const t = templates[sheetKey];
+    const ws = wb.addWorksheet(sheetKey);
+    ws.views = [{showGridLines: false, zoomScale: 90}];
+    ws.columns = Array(8).fill(null).map(() => ({width: 25.63}));
+
+    ws.addRow([t.title]);
+    ws.mergeCells(1,1,1,8);
+    styleMerged(ws.getRow(1), 'title');
+
+    ws.addRow([t.subtitle]);
+    ws.mergeCells(2,1,2,8);
+    styleMerged(ws.getRow(2), 'subtitle');
+
+    ws.addRow([]);
+    ws.getRow(3).height = 8;
+
+    t.metaRows.forEach((pairs, idx) => {
+      const rowVals = [];
+      for (let i=0; i<4; i++) {
+        const p = pairs[i];
+        rowVals.push(p ? p[0] : '');
+        const fieldId = `r${idx+4}_c${i*2+2}`;
+        rowVals.push(state[sheetKey].metaValues[fieldId] ?? (p ? p[1] : ''));
+      }
+      const r = ws.addRow(rowVals);
+      styleMetaRow(r);
+    });
+
+    ws.addRow([]);
+    ws.getRow(ws.rowCount).height = 8;
+
+    ws.addRow([t.detailTitle || 'Detailed Charges / 报价明细']);
+    ws.mergeCells(ws.rowCount,1,ws.rowCount,8);
+    styleSectionHeader(ws.getRow(ws.rowCount));
+
+    const hRow = ws.addRow(t.detailsHeader);
+    styleHeaderRow(hRow);
+
+    let no = 1;
+    state[sheetKey].sections.forEach((sec, secIdx) => {
+      ws.addRow([sec.header]);
+      ws.mergeCells(ws.rowCount,1,ws.rowCount,8);
+      styleSectionHeader(ws.getRow(ws.rowCount));
+      sec.items.forEach(item => {
+        const row = ws.addRow([no++, item.section, item.chargeItem, item.service, item.basis, item.currency, getNum(item.amount), item.notes]);
+        styleItemRow(row);
+      });
+      const subtotalNote = sec.header.includes('Tax') ? 'DDP only' : (sec.header.includes('Ocean') ? 'Port-to-port main carriage' : (sec.header.includes('destination') ? 'Canada local charges' : 'Included only under EXW'));
+      const subtotal = ws.addRow([sec.subtotalLabel, '', '', '', '', '', sectionSubtotal(sheetKey, secIdx), subtotalNote]);
+      styleSubtotalRow(subtotal);
+    });
+    const total = ws.addRow([t.grandTotalLabel, '', '', '', '', '', grandTotal(sheetKey), 'Final quoted amount']);
+    styleTotalRow(total);
+
+    ws.getRow(1).height = 24;
+    ws.getRow(2).height = 22;
+    ws.eachRow({includeEmpty:false}, (row, rowNumber) => {
+      row.eachCell({includeEmpty:true}, (cell, colNumber) => {
+        styleAllCells(row);
+        if (rowNumber === 1 || rowNumber === 2) return;
+      });
+    });
+    for (let r=4; r<=ws.rowCount; r++) {
+      if (!ws.getRow(r).height) ws.getRow(r).height = 22;
+    }
+  }
+
+  wb.xlsx.writeBuffer().then(buffer => {
+    const blob = new Blob([buffer], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'GlobalVertical_FCL_Quotation.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+}
+
+function styleMerged(row, kind) {
+  row.height = kind === 'title' ? 24 : 22;
+  row.eachCell({includeEmpty:true}, cell => {
+    cell.alignment = {horizontal:'center', vertical:'middle'};
+    cell.font = kind === 'title'
+      ? {name:'Times New Roman', size:18, bold:true, color:{argb:'FFFFFFFF'}}
+      : {name:'Times New Roman', size:13, italic:true, color:{argb:'FF1F2937'}};
+    cell.fill = kind === 'title'
+      ? {type:'pattern', pattern:'solid', fgColor:{argb:'FF1F4E79'}}
+      : {type:'pattern', pattern:'solid', fgColor:{argb:'FFEAF2FF'}};
+    cell.border = {
+      top: {style:'thin', color:{argb:'FFD7DEE8'}},
+      left: {style:'thin', color:{argb:'FFD7DEE8'}},
+      bottom: {style:'thin', color:{argb:'FFD7DEE8'}},
+      right: {style:'thin', color:{argb:'FFD7DEE8'}},
+    };
+  });
+}
+
+function styleMetaRow(row) {
+  row.height = 20;
+  row.eachCell({includeEmpty:true}, (cell, colNumber) => {
+    const isLabel = colNumber % 2 === 1;
+    cell.alignment = {vertical:'middle', horizontal:'left', wrapText:true};
+    cell.font = {name:'Times New Roman', size:11, bold:isLabel};
+    cell.fill = {type:'pattern', pattern:'solid', fgColor:{argb:isLabel ? 'FFF3F6FB' : 'FFFFFFFF'}};
+    cell.border = {
+      top: {style:'thin', color:{argb:'FFD7DEE8'}},
+      left: {style:'thin', color:{argb:'FFD7DEE8'}},
+      bottom: {style:'thin', color:{argb:'FFD7DEE8'}},
+      right: {style:'thin', color:{argb:'FFD7DEE8'}},
+    };
+  });
+}
+
+function styleSectionHeader(row) {
+  row.height = 20;
+  row.eachCell({includeEmpty:true}, cell => {
+    cell.alignment = {horizontal:'left', vertical:'middle'};
+    cell.font = {name:'Times New Roman', size:13, bold:true, color:{argb:'FFFFFFFF'}};
+    cell.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FF1F4E79'}};
+    cell.border = {
+      top: {style:'thin', color:{argb:'FFD7DEE8'}},
+      left: {style:'thin', color:{argb:'FFD7DEE8'}},
+      bottom: {style:'thin', color:{argb:'FFD7DEE8'}},
+      right: {style:'thin', color:{argb:'FFD7DEE8'}},
+    };
+  });
+}
+
+function styleHeaderRow(row) {
+  row.height = 22;
+  row.eachCell({includeEmpty:true}, cell => {
+    cell.alignment = {horizontal:'center', vertical:'middle', wrapText:true};
+    cell.font = {name:'Times New Roman', size:11, bold:true, color:{argb:'FF1F2937'}};
+    cell.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFF3F7FC'}};
+    cell.border = {
+      top: {style:'thin', color:{argb:'FFD7DEE8'}},
+      left: {style:'thin', color:{argb:'FFD7DEE8'}},
+      bottom: {style:'thin', color:{argb:'FFD7DEE8'}},
+      right: {style:'thin', color:{argb:'FFD7DEE8'}},
+    };
+  });
+}
+
+function styleItemRow(row) {
+  row.height = 34;
+  row.eachCell({includeEmpty:true}, (cell, idx) => {
+    cell.alignment = {vertical:'top', wrapText:true};
+    cell.font = {name:'Times New Roman', size:11, color:{argb:'FF111827'}};
+    if (idx === 1) cell.alignment = {horizontal:'center', vertical:'middle'};
+    if (idx === 7) cell.alignment = {horizontal:'right', vertical:'middle'};
+    cell.border = {
+      top: {style:'thin', color:{argb:'FFD7DEE8'}},
+      left: {style:'thin', color:{argb:'FFD7DEE8'}},
+      bottom: {style:'thin', color:{argb:'FFD7DEE8'}},
+      right: {style:'thin', color:{argb:'FFD7DEE8'}},
+    };
+  });
+}
+
+function styleSubtotalRow(row) {
+  row.height = 22;
+  row.eachCell({includeEmpty:true}, (cell, idx) => {
+    cell.font = {name:'Times New Roman', size:11, bold:true};
+    cell.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFDCEBFF'}};
+    cell.border = {
+      top: {style:'thin', color:{argb:'FFD7DEE8'}},
+      left: {style:'thin', color:{argb:'FFD7DEE8'}},
+      bottom: {style:'thin', color:{argb:'FFD7DEE8'}},
+      right: {style:'thin', color:{argb:'FFD7DEE8'}},
+    };
+    cell.alignment = {vertical:'middle'};
+  });
+  row.getCell(7).alignment = {horizontal:'right', vertical:'middle'};
+}
+
+function styleTotalRow(row) {
+  row.height = 22;
+  row.eachCell({includeEmpty:true}, (cell, idx) => {
+    cell.font = {name:'Times New Roman', size:12, bold:true};
+    cell.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFCFE3F7'}};
+    cell.border = {
+      top: {style:'thin', color:{argb:'FFD7DEE8'}},
+      left: {style:'thin', color:{argb:'FFD7DEE8'}},
+      bottom: {style:'thin', color:{argb:'FFD7DEE8'}},
+      right: {style:'thin', color:{argb:'FFD7DEE8'}},
+    };
+    cell.alignment = {vertical:'middle'};
+  });
+  row.getCell(7).alignment = {horizontal:'right', vertical:'middle'};
+}
+
+document.getElementById('addRowBtn').addEventListener('click', addRowToSelectedSection);
+document.getElementById('saveBackupBtn').addEventListener('click', saveBackup);
+document.getElementById('restoreBtn').addEventListener('click', restoreBackup);
+document.getElementById('clearBtn').addEventListener('click', clearAll);
+document.getElementById('exportBtn').addEventListener('click', exportExcel);
+
+render();
+persist();
+</script>
+</body>
+</html>
